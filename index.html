@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  💕 情侣专属网站 · 单文件版
+  ------------------------------------------------------------
+  只需要修改下面 CONFIG 里的内容，就能变成你们俩的网站：
+    - nameA / nameB：两个人的称呼
+    - startDate：在一起的日期（用于自动计算恋爱天数）
+    - slogan：首页甜蜜标语
+    - anniversaries：纪念日列表
+  数据（相册、愿望清单、情绪日记）保存在浏览器 localStorage，
+  换设备或清缓存会丢失，重要内容记得截图备份。
+  ============================================================
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>我们的专属小站</title>
+<!-- Tailwind CSS（CDN，无需安装） -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  // 自定义主题色：紫色 + 粉嫩
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          brand: {
+            50:'#fdf4ff',100:'#fae8ff',200:'#f5d0fe',300:'#f0abfc',
+            400:'#e879f9',500:'#d946ef',600:'#c026d3',700:'#a21caf'
+          },
+          blush:'#ffd6e7'
+        },
+        fontFamily: { round:['"PingFang SC"','"Microsoft YaHei"','sans-serif'] }
+      }
+    }
+  }
+</script>
+<style>
+  html{scroll-behavior:smooth}
+  body{font-family:'PingFang SC','Microsoft YaHei',sans-serif;}
+  /* 渐变背景 */
+  .bg-love{background:linear-gradient(135deg,#fdf4ff 0%,#ffe3f1 40%,#f3e8ff 100%);}
+  /* 卡片 */
+  .card{background:rgba(255,255,255,.8);backdrop-filter:blur(8px);border-radius:20px;
+        box-shadow:0 8px 30px rgba(192,38,211,.12);}
+  /* 淡入动画 */
+  .fade-up{opacity:0;transform:translateY(24px);transition:all .7s ease;}
+  .fade-up.show{opacity:1;transform:none;}
+  /* 漂浮爱心 */
+  .heart-float{position:fixed;bottom:-40px;font-size:22px;animation:rise linear infinite;pointer-events:none;z-index:1;}
+  @keyframes rise{to{transform:translateY(-110vh) rotate(360deg);opacity:0;}}
+  /* 心跳 */
+  @keyframes beat{0%,100%{transform:scale(1)}30%{transform:scale(1.18)}}
+  .beat{animation:beat 1.3s ease-in-out infinite;}
+  /* 导航 */
+  .nav-btn.active{background:#d946ef;color:#fff;}
+  /* 时间线 */
+  .tl-dot{width:16px;height:16px;border-radius:50%;background:#d946ef;box-shadow:0 0 0 4px #fae8ff;}
+  /* 抽签转盘文字 */
+  .no-scrollbar::-webkit-scrollbar{display:none}
+  .no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+</style>
+</head>
+<body class="bg-love text-gray-800 min-h-screen">
+
+<!-- ========== 顶部导航 ========== -->
+<nav class="sticky top-0 z-50 bg-white/70 backdrop-blur border-b border-brand-100">
+  <div class="max-w-md mx-auto px-3 py-2 flex gap-1 overflow-x-auto no-scrollbar">
+    <button data-sec="home" class="nav-btn active shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition">首页</button>
+    <button data-sec="story" class="nav-btn shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition">恋爱故事</button>
+    <button data-sec="album" class="nav-btn shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition">相册</button>
+    <button data-sec="anniv" class="nav-btn shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition">纪念日</button>
+    <button data-sec="wish" class="nav-btn shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition">愿望清单</button>
+    <button data-sec="tools" class="nav-btn shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition">小功能</button>
+  </div>
+</nav>
+
+<main class="max-w-md mx-auto px-4 pb-24">
+
+  <!-- ========== 1. 首页 ========== -->
+  <section id="home" class="pt-8 text-center fade-up">
+    <div class="beat text-6xl mb-2">💑</div>
+    <h1 class="text-3xl font-bold text-brand-600">
+      <span id="cfg-nameA">宝贝A</span> <span class="text-brand-400">&amp;</span> <span id="cfg-nameB">宝贝B</span>
+    </h1>
+    <p id="cfg-slogan" class="mt-2 text-brand-500/90">愿得一人心，白首不相离 ✨</p>
+
+    <div class="card mt-6 p-6">
+      <div class="text-sm text-gray-500">我们已经在一起</div>
+      <div class="my-2 flex items-end justify-center gap-1">
+        <span id="loveDays" class="text-5xl font-extrabold text-brand-600 tabular-nums">0</span>
+        <span class="text-lg text-brand-500 mb-1">天</span>
+      </div>
+      <div class="text-xs text-gray-400 mt-1">
+        从 <span id="cfg-startDateShow">2024-05-20</span> 开始的每一天，都想和你虚度时光
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-3 mt-5 text-center">
+      <div class="card p-3"><div class="text-2xl">🌸</div><div class="text-xs mt-1 text-gray-500">甜蜜指数</div><div class="font-bold text-brand-600">99%</div></div>
+      <div class="card p-3"><div class="text-2xl">💞</div><div class="text-xs mt-1 text-gray-500">想你的次数</div><div class="font-bold text-brand-600">∞</div></div>
+      <div class="card p-3"><div class="text-2xl">⭐</div><div class="text-xs mt-1 text-gray-500">共同愿望</div><div class="font-bold text-brand-600" id="wishCountHome">0</div></div>
+    </div>
+  </section>
+
+  <!-- ========== 2. 恋爱故事 ========== -->
+  <section id="story" class="pt-10 fade-up">
+    <h2 class="text-2xl font-bold text-brand-600 mb-4">📖 我们的故事</h2>
+    <div class="card p-5">
+      <div class="relative pl-6 border-l-2 border-brand-200 space-y-6" id="storyLine">
+        <!-- 时间线由 JS 渲染 -->
+      </div>
+    </div>
+    <p class="text-xs text-gray-400 mt-3 text-center">提示：故事内容在文件底部 STORY 数组里编辑</p>
+  </section>
+
+  <!-- ========== 3. 相册 ========== -->
+  <section id="album" class="pt-10 fade-up">
+    <h2 class="text-2xl font-bold text-brand-600 mb-4">📷 甜蜜相册</h2>
+    <div class="card p-5">
+      <label class="block w-full text-center bg-brand-500 text-white py-2.5 rounded-xl cursor-pointer active:opacity-80">
+        ＋ 上传照片（保存在本机）
+        <input id="albumInput" type="file" accept="image/*" multiple class="hidden" />
+      </label>
+      <div id="albumGrid" class="grid grid-cols-3 gap-2 mt-4"></div>
+      <p id="albumEmpty" class="text-center text-gray-400 text-sm py-6">还没有照片，快上传你们的合照吧～</p>
+    </div>
+  </section>
+
+  <!-- ========== 4. 纪念日 ========== -->
+  <section id="anniv" class="pt-10 fade-up">
+    <h2 class="text-2xl font-bold text-brand-600 mb-4">⏳ 纪念日倒计时</h2>
+    <div id="annivList" class="space-y-3"></div>
+    <button id="addAnnivBtn" class="mt-4 w-full card py-3 text-brand-600 font-medium">＋ 添加一个纪念日</button>
+  </section>
+
+  <!-- ========== 5. 愿望清单 ========== -->
+  <section id="wish" class="pt-10 fade-up">
+    <h2 class="text-2xl font-bold text-brand-600 mb-4">🌈 愿望清单</h2>
+    <div class="card p-5">
+      <div class="flex gap-2">
+        <input id="wishInput" class="flex-1 px-3 py-2 rounded-xl border border-brand-200 outline-none focus:border-brand-400" placeholder="想一起做的事，比如：去看海" />
+        <button id="wishAdd" class="px-4 rounded-xl bg-brand-500 text-white">添加</button>
+      </div>
+      <ul id="wishList" class="mt-4 space-y-2"></ul>
+      <div class="mt-4 text-sm text-gray-500">完成进度：<span id="wishProgress" class="font-bold text-brand-600">0/0</span></div>
+      <div class="mt-2 h-2 rounded-full bg-brand-100 overflow-hidden">
+        <div id="wishBar" class="h-full bg-brand-500 transition-all" style="width:0%"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 6. 小功能 ========== -->
+  <section id="tools" class="pt-10 fade-up">
+    <h2 class="text-2xl font-bold text-brand-600 mb-4">🎁 趣味小功能</h2>
+
+    <!-- 约会抽签 -->
+    <div class="card p-5 mb-4">
+      <h3 class="font-bold text-brand-600 mb-2">🎲 今天约会做什么</h3>
+      <div id="drawResult" class="text-center text-2xl font-extrabold text-brand-500 min-h-[2.5rem] py-2">点击下方抽签</div>
+      <button id="drawBtn" class="mt-2 w-full py-2.5 rounded-xl bg-gradient-to-r from-brand-500 to-pink-500 text-white font-medium">开始抽签</button>
+    </div>
+
+    <!-- 甜度测试 -->
+    <div class="card p-5 mb-4">
+      <h3 class="font-bold text-brand-600 mb-2">💯 恋爱甜度测试</h3>
+      <p class="text-sm text-gray-500 mb-3">你们今天的甜度有多少？点一下测测～</p>
+      <button id="sweetBtn" class="w-full py-2.5 rounded-xl bg-brand-500 text-white font-medium">测一测</button>
+      <div id="sweetResult" class="mt-3 text-center text-lg font-bold text-brand-600"></div>
+    </div>
+
+    <!-- 情绪日记 -->
+    <div class="card p-5">
+      <h3 class="font-bold text-brand-600 mb-2">📝 情绪日记</h3>
+      <div class="flex gap-2 mb-3">
+        <select id="moodSel" class="px-3 py-2 rounded-xl border border-brand-200 bg-white">
+          <option>😊 开心</option><option>🥰 甜蜜</option><option>😌 平静</option>
+          <option>😢 难过</option><option>😠 生气</option><option>🤗 想念</option>
+        </select>
+        <input id="moodText" class="flex-1 px-3 py-2 rounded-xl border border-brand-200 outline-none" placeholder="今天的心情…" />
+        <button id="moodAdd" class="px-4 rounded-xl bg-brand-500 text-white">记</button>
+      </div>
+      <ul id="moodList" class="space-y-2 max-h-60 overflow-y-auto"></ul>
+    </div>
+  </section>
+
+  <footer class="text-center text-xs text-gray-400 py-10">
+    Made with 💕 · <span id="cfg-nameF">宝贝A</span> &amp; <span id="cfg-nameG">宝贝B</span>
+  </footer>
+</main>
+
+<!-- 图片查看遮罩 -->
+<div id="lightbox" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-[60] p-4">
+  <img id="lightboxImg" class="max-w-full max-h-full rounded-xl" />
+  <button id="lightboxClose" class="absolute top-4 right-4 text-white text-3xl">×</button>
+</div>
+
+<!-- 漂浮爱心容器 -->
+<div id="hearts" class="fixed inset-0 pointer-events-none z-[1]"></div>
+
+<script>
+/* ============================================================
+   ⚙️ 配置区：只改这里就能定制你们的网站
+   ============================================================ */
+const CONFIG = {
+  nameA: '森森',              // 你们的称呼 1
+  nameB: '欣欣',              // 你们的称呼 2
+  startDate: '2024-05-01',    // 在一起的日期 YYYY-MM-DD（从告白日 5-1 起算）
+  slogan: '愿得一人心，白首不相离 ✨',
+  // 恋爱故事时间线（可自由增删）
+  story: [
+    { date:'2024-04-15', icon:'🌱', title:'相遇', text:'那天阳光正好，我遇见了你。' },
+    { date:'2024-04-15', icon:'💗', title:'心动', text:'和你聊天的每一秒都舍不得结束。' },
+    { date:'2024-05-01', icon:'💌', title:'告白', text:'我喜欢你，我们在一起吧。' },
+    { date:'2024-05-01', icon:'🎡', title:'第一次约会', text:'牵手走过游乐园，偷偷许下愿望。' },
+    { date:'2025-05-01', icon:'🎂', title:'一周年', text:'谢谢你陪我走过第一个 365 天。' },
+  ],
+  // 纪念日倒计时（type: 'annual' 每年重复 / 'once' 单次）
+  anniversaries: [
+    { name:'💕 恋爱纪念日', date:'05-20', type:'annual' },
+    { name:'🎂 TA 的生日', date:'08-15', type:'annual' },
+    { name:'🎄 一起过圣诞', date:'2026-12-25', type:'once' },
+  ],
+  // 约会抽签选项
+  drawOptions: ['看电影 🎬','吃火锅 🍲','散步聊天 🌳','逛超市 🛒','在家做饭 🍳','去游乐园 🎡','看展览 🖼️','打游戏 🎮','喝奶茶 🧋','旅行 ✈️'],
+};
+
+/* ============================================================
+   工具函数：localStorage 读写
+   ============================================================ */
+const LS = {
+  get:(k,d)=>{try{return JSON.parse(localStorage.getItem('love_'+k))??d}catch(e){return d}},
+  set:(k,v)=>localStorage.setItem('love_'+k,JSON.stringify(v))
+};
+
+/* ============================================================
+   渲染配置到页面
+   ============================================================ */
+function applyConfig(){
+  document.getElementById('cfg-nameA').textContent=CONFIG.nameA;
+  document.getElementById('cfg-nameB').textContent=CONFIG.nameB;
+  document.getElementById('cfg-nameF').textContent=CONFIG.nameA;
+  document.getElementById('cfg-nameG').textContent=CONFIG.nameB;
+  document.getElementById('cfg-slogan').textContent=CONFIG.slogan;
+  document.getElementById('cfg-startDateShow').textContent=CONFIG.startDate;
+  document.title=`${CONFIG.nameA} & ${CONFIG.nameB} 的小站`;
+  // 恋爱天数
+  const start=new Date(CONFIG.startDate);
+  const days=Math.max(0,Math.floor((Date.now()-start)/86400000));
+  animateNumber('loveDays',days);
+}
+function animateNumber(id,target){
+  const el=document.getElementById(id);let cur=0;const step=Math.max(1,Math.ceil(target/40));
+  const t=setInterval(()=>{cur+=step;if(cur>=target){cur=target;clearInterval(t)}el.textContent=cur},30);
+}
+
+/* ============================================================
+   恋爱故事时间线
+   ============================================================ */
+function renderStory(){
+  document.getElementById('storyLine').innerHTML=CONFIG.story.map(s=>`
+    <div class="relative">
+      <span class="tl-dot absolute -left-[31px] top-1"></span>
+      <div class="text-xs text-brand-400">${s.date}</div>
+      <div class="font-bold text-gray-700">${s.icon} ${s.title}</div>
+      <div class="text-sm text-gray-500 mt-0.5">${s.text}</div>
+    </div>`).join('');
+}
+
+/* ============================================================
+   相册（localStorage 存 base64）
+   ============================================================ */
+let album=LS.get('album',[]);
+function renderAlbum(){
+  const grid=document.getElementById('albumGrid');
+  document.getElementById('albumEmpty').style.display=album.length?'none':'block';
+  grid.innerHTML=album.map((src,i)=>`
+    <div class="relative group">
+      <img src="${src}" class="w-full h-24 object-cover rounded-lg cursor-pointer" onclick="openLightbox(${i})"/>
+      <button onclick="delPhoto(${i})" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/50 text-white text-xs opacity-0 group-hover:opacity-100 transition">×</button>
+    </div>`).join('');
+}
+document.getElementById('albumInput').addEventListener('change',e=>{
+  [...e.target.files].forEach(f=>{
+    const r=new FileReader();
+    r.onload=ev=>{album.push(ev.target.result);LS.set('album',album);renderAlbum()};
+    r.readAsDataURL(f);
+  });
+  e.target.value='';
+});
+function delPhoto(i){if(confirm('删除这张照片？')){album.splice(i,1);LS.set('album',album);renderAlbum()}}
+function openLightbox(i){
+  const lb=document.getElementById('lightbox');
+  document.getElementById('lightboxImg').src=album[i];
+  lb.classList.remove('hidden');lb.classList.add('flex');
+}
+document.getElementById('lightboxClose').onclick=()=>{
+  const lb=document.getElementById('lightbox');lb.classList.add('hidden');lb.classList.remove('flex');
+};
+
+/* ============================================================
+   纪念日倒计时
+   ============================================================ */
+function nextDate(item){
+  if(item.type==='once')return new Date(item.date+'T00:00:00');
+  // annual: MM-DD，取今年或明年
+  const now=new Date();const [m,d]=item.date.split('-').map(Number);
+  let t=new Date(now.getFullYear(),m-1,d);
+  if(t<now)t=new Date(now.getFullYear()+1,m-1,d);
+  return t;
+}
+function renderAnniv(){
+  const box=document.getElementById('annivList');
+  box.innerHTML=CONFIG.anniversaries.map((it,i)=>{
+    const diff=Math.ceil((nextDate(it)-Date.now())/86400000);
+    return `<div class="card p-4 flex items-center justify-between">
+      <div><div class="font-bold text-gray-700">${it.name}</div>
+      <div class="text-xs text-gray-400 mt-0.5">${it.type==='annual'?'每年':'单次'} · ${it.date}</div></div>
+      <div class="text-right">
+        <div class="text-2xl font-extrabold text-brand-600 tabular-nums">${diff}</div>
+        <div class="text-xs text-brand-400">天后</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+document.getElementById('addAnnivBtn').onclick=()=>{
+  const name=prompt('纪念日名称，例如：💕 相识纪念日');if(!name)return;
+  const date=prompt('日期，每年重复填 MM-DD（如 05-20），单次填 YYYY-MM-DD');if(!date)return;
+  const type=/^\d{4}-/.test(date)?'once':'annual';
+  CONFIG.anniversaries.push({name,date,type});renderAnniv();
+  alert('已添加（仅本次有效，永久保存请写进文件 CONFIG.anniversaries）');
+};
+
+/* ============================================================
+   愿望清单
+   ============================================================ */
+let wishes=LS.get('wishes',[]);
+function renderWishes(){
+  const ul=document.getElementById('wishList');
+  ul.innerHTML=wishes.map((w,i)=>`
+    <li class="flex items-center gap-2 p-2 rounded-xl bg-brand-50">
+      <input type="checkbox" ${w.done?'checked':''} onchange="toggleWish(${i})" class="w-5 h-5 accent-brand-500"/>
+      <span class="flex-1 ${w.done?'line-through text-gray-400':''}">${w.text}</span>
+      <button onclick="delWish(${i})" class="text-gray-300 hover:text-red-400">×</button>
+    </li>`).join('')||'<li class="text-center text-gray-400 text-sm py-3">还没有愿望，添加一个吧～</li>';
+  const done=wishes.filter(w=>w.done).length;
+  document.getElementById('wishProgress').textContent=`${done}/${wishes.length}`;
+  document.getElementById('wishBar').style.width=wishes.length?(done/wishes.length*100)+'%':'0%';
+  document.getElementById('wishCountHome').textContent=wishes.length;
+}
+document.getElementById('wishAdd').onclick=()=>{
+  const v=document.getElementById('wishInput').value.trim();if(!v)return;
+  wishes.push({text:v,done:false});LS.set('wishes',wishes);renderWishes();
+  document.getElementById('wishInput').value='';
+};
+function toggleWish(i){wishes[i].done=!wishes[i].done;LS.set('wishes',wishes);renderWishes()}
+function delWish(i){wishes.splice(i,1);LS.set('wishes',wishes);renderWishes()}
+
+/* ============================================================
+   约会抽签
+   ============================================================ */
+document.getElementById('drawBtn').onclick=()=>{
+  const el=document.getElementById('drawResult');let n=0;
+  const t=setInterval(()=>{
+    el.textContent=CONFIG.drawOptions[Math.floor(Math.random()*CONFIG.drawOptions.length)];
+    if(++n>12){clearInterval(t);burstHearts()}
+  },80);
+};
+
+/* ============================================================
+   甜度测试
+   ============================================================ */
+document.getElementById('sweetBtn').onclick=()=>{
+  const s=Math.floor(Math.random()*21)+80; // 80~100
+  const el=document.getElementById('sweetResult');
+  el.textContent=`甜度 ${s}% ${s>=95?'甜到齁！🍬':'很甜很甜 🥰'}`;
+  burstHearts();
+};
+
+/* ============================================================
+   情绪日记
+   ============================================================ */
+let moods=LS.get('moods',[]);
+function renderMoods(){
+  const ul=document.getElementById('moodList');
+  ul.innerHTML=moods.map((m,i)=>`
+    <li class="flex items-center gap-2 p-2 rounded-xl bg-brand-50 text-sm">
+      <span>${m.mood}</span>
+      <span class="flex-1 text-gray-600">${m.text}</span>
+      <span class="text-xs text-gray-300">${m.time}</span>
+      <button onclick="delMood(${i})" class="text-gray-300 hover:text-red-400">×</button>
+    </li>`).join('')||'<li class="text-center text-gray-400 text-sm py-3">还没有记录～</li>';
+}
+document.getElementById('moodAdd').onclick=()=>{
+  const mood=document.getElementById('moodSel').value;
+  const text=document.getElementById('moodText').value.trim();if(!text)return;
+  const time=new Date().toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'});
+  moods.unshift({mood,text,time});LS.set('moods',moods);renderMoods();
+  document.getElementById('moodText').value='';
+};
+function delMood(i){moods.splice(i,1);LS.set('moods',moods);renderMoods()}
+
+/* ============================================================
+   导航切换 + 滚动淡入 + 漂浮爱心
+   ============================================================ */
+document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById(b.dataset.sec).scrollIntoView({behavior:'smooth'});
+});
+const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add('show')),{threshold:.15});
+document.querySelectorAll('.fade-up').forEach(el=>io.observe(el));
+
+function spawnHeart(){
+  const h=document.createElement('div');h.className='heart-float';
+  h.textContent=['💕','💖','💗','🌸','✨'][Math.floor(Math.random()*5)];
+  h.style.left=Math.random()*100+'vw';h.style.animationDuration=(6+Math.random()*6)+'s';
+  document.getElementById('hearts').appendChild(h);
+  setTimeout(()=>h.remove(),12000);
+}
+setInterval(spawnHeart,2500);
+function burstHearts(){for(let i=0;i<12;i++)setTimeout(spawnHeart,i*60)}
+
+/* ============================================================
+   初始化
+   ============================================================ */
+applyConfig();renderStory();renderAlbum();renderAnniv();renderWishes();renderMoods();
+</script>
+</body>
+</html>
